@@ -711,12 +711,16 @@ def setup_service_status(service_name, ops):
 
 def libvirt_service_name():
     """Return virtqemud if modular, libvirtd if monolithic."""
-    service_name = subprocess.run(
-        ["systemctl", "is-active", "virtqemud.socket"], capture_output=True, text=True
+    monolithic = (
+        subprocess.run(
+            "systemctl is-enabled --quiet libvirtd || "
+            "systemctl is-active --quiet libvirtd",
+            shell=True,
+            capture_output=True,
+        ).returncode
+        == 0
     )
-    if service_name.stdout.strip() == "active":
-        return "virtqemud"
-    return "libvirtd"
+    return "libvirtd" if monolithic else "virtqemud"
 
 
 def restart_service(service_name=None):
@@ -1973,11 +1977,11 @@ def extract_timestamp(line):
 def get_domain_vfio_memory_map(domain_name):
     """Get a domain memory map and return the vfio information or none in case of an error."""
     pid_cmd = "pgrep -f 'guest=%s,'" % domain_name
-    (ret, pid) = commands.getstatusoutput(pid_cmd)
+    ret, pid = commands.getstatusoutput(pid_cmd)
     pid = pid.rstrip("\n")
     if ret == 0:
         mmap_cmd = "cat /proc/%s/maps | grep vfio" % pid
-        (ret, mmap) = commands.getstatusoutput(mmap_cmd)
+        ret, mmap = commands.getstatusoutput(mmap_cmd)
         if ret == 0:
             return mmap
         else:

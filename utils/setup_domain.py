@@ -33,7 +33,7 @@ import textwrap
 # Add project root to path so utils/config is importable when run directly.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import config, paths
+from utils import config, host, paths
 
 # Per-architecture defaults.
 ARCH_MACHINE_TYPE = {
@@ -160,6 +160,34 @@ def _resolve_url(url):
 def run(cmd, check=True, **kwargs):
     print(f"  $ {cmd}")
     return subprocess.run(cmd, shell=True, check=check, **kwargs)
+
+
+def start_services():
+    """Start libvirt services and the default network."""
+    monolithic = host.libvirt_service_name() == "libvirtd"
+
+    units = (
+        ["libvirtd"]
+        if monolithic
+        else ["virtqemud.socket", "virtstoraged.socket", "virtnetworkd.socket"]
+    )
+
+    for unit in units:
+        run(f"systemctl enable --now {unit}", check=False)
+
+    run(
+        "virsh net-info default >/dev/null 2>&1 || "
+        "virsh net-define /usr/share/libvirt/networks/default.xml",
+        check=False,
+    )
+    run("virsh net-autostart default 2>/dev/null", check=False)
+    active_networks = subprocess.run(
+        ["virsh", "net-list", "--name"],
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    if "default" not in active_networks:
+        run("virsh net-start default", check=False)
 
 
 def _generate_grace_xml(name, image_file, mac_addr, memory_kib, vcpus):
@@ -596,6 +624,7 @@ def setup_domain(domain_name, arch=None, machine_type=None, dry_run=False):
     if dry_run:
         print("[dry-run] No changes made.")
         return
+    start_services()
 
     # ── 1. Download base cloud image ─────────────────────────────────────────
     if not os.path.exists(base_image):
