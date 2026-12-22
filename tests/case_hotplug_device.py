@@ -43,6 +43,7 @@ def run(
     is_storage_device = device_driver in ("nvme", "nvme_core")
     is_vgpu_device = feature in ("vgpu", "mdev_vgpu")
     is_nic = pci_utils.is_net_device(device_cfg["device_addr"].split(",")[0])
+    exp_iface_num = pci_utils.expected_iface_num(dev_num, is_nic)
 
     target_ip_addr = cfg.get(device_name, {}).get("test_ip_addr", "")
     has_network = bool(target_ip_addr)
@@ -97,7 +98,7 @@ def run(
                 log.info("Skipping network interface check for vGPU device")
             else:
                 check_iface_number_result = vm.wait_for_iface_num(
-                    session_1, dev_num + 1 if is_nic else 1
+                    session_1, exp_iface_num
                 )
 
             vm.save_ifconfig_info(session_1)
@@ -166,7 +167,7 @@ def run(
             else:
                 check_device_number_result = vm.check_device(
                     session_2, test_device_list
-                ) & vm.check_vm_iface_num(session_2, dev_num + 1 if is_nic else 1)
+                ) & vm.check_vm_iface_num(session_2, exp_iface_num)
             vm.save_ifconfig_info(session_2)
             if has_network:
                 target_ip_address = target_ip_addr
