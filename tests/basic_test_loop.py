@@ -104,7 +104,6 @@ def feature_geometry(feature, pf_numvfs=0, vf_numvfs=1):
     return 0, 0
 
 
-
 def get_cfg_dict(domain):
     cfg_dict = config.config_parser(["host_devices.ini", "domains.ini", "vfiasco.ini"])
     cfg_dict = config.update_dict(cfg_dict, "domain", domain)
